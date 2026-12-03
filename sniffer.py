@@ -228,7 +228,7 @@ class Sniffer:
                                 "bounds": {"windowState": "normal", "left": x, "top": y,
                                            "width": w, "height": h},
                             })
-                            self._result_q.put(f"抓包窗口已摆到下方 {w}x{h}")
+                            self._result_q.put(f"抓包窗口已错开到右下 {w}x{h}")
                         else:
                             self._result_q.put("未能定位抓包浏览器窗口")
                         try:
@@ -635,7 +635,7 @@ class Sniffer:
             return "打开超时"
 
     def arrange(self, x, y, w, h):
-        """把抓包浏览器窗口摆到指定位置尺寸（上下分屏用）。"""
+        """把抓包浏览器窗口摆到指定位置尺寸（错开布局用）。"""
         if not self._running:
             return "抓包未运行，无需排列"
         self._cmd_q.put(("arrange", (int(x), int(y), int(w), int(h))))

@@ -17,9 +17,9 @@ if not exist "%CHROME%" (
 
 if not exist "%PROFILE%" mkdir "%PROFILE%" >nul 2>&1
 
-rem 按当前屏幕工作区计算：Chrome 放下半屏，与上方工具窗口组成上下分屏
+rem 按当前屏幕工作区计算：工具窗口保持原尺寸，Chrome 错开到右下，露出软件的搜索栏和左侧导航
 set "WPOS="
-for /f "usebackq tokens=1,2,3,4" %%A in (`powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; $w=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $m=12; $g=8; if($w.Height -lt 700){ $bx=$w.X+12; $by=$w.Y+12; $bw=$w.Width-24; $bh=$w.Height-24 } else { $iw=$w.Width-2*$m; $ih=$w.Height-2*$m-$g; $ah=[int]($ih*0.54); $bx=$w.X+$m; $by=$w.Y+$m+$ah+$g; $bw=$iw; $bh=$ih-$ah }; Write-Output ('{0} {1} {2} {3}' -f $bx,$by,$bw,$bh)"`) do (
+for /f "usebackq tokens=1,2,3,4" %%A in (`powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; $w=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $m=20; $fw=[int][Math]::Max(640,[Math]::Min(1400,$w.Width-2*$m)); $fh=[int][Math]::Max(460,[Math]::Min(880,$w.Height-2*$m)); $ax=$w.X+$m; $ay=$w.Y+[int](($w.Height-$fh)/2); $bx=$ax+86+6; $by=$ay+120+6; $bw=[int][Math]::Max(760,$w.X+$w.Width-$m-$bx); $bh=[int][Math]::Max(400,$w.Y+$w.Height-$m-$by); Write-Output ('{0} {1} {2} {3}' -f $bx,$by,$bw,$bh)"`) do (
   set /a "BW=%%C"
   if !BW! LSS 760 set /a "BW=760"
   set /a "BH=%%D"

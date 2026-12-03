@@ -65,47 +65,39 @@ def fit_window(width, height, margin=24, anchor="center"):
     return x, y, w, h
 
 
-def split_layout(margin=12, gap=8, top_ratio=0.54):
-    """上下分屏：工具窗口在上、抓包浏览器在下。
+def overlay_layout(nav_w=86, top_h=120, margin=20, gap=6):
+    """工具窗口保持原版尺寸位置；Chrome 窗口叠在其右下方，露出工具的左侧导航与顶部搜索栏。
 
     返回 (app_rect, browser_rect)，每个是 (x, y, w, h)。
-    工具窗口露出搜索栏/左侧导航/结果，浏览器窗口露出地址栏与网页内容，
-    两个窗口同时可见，方便一边操作网址一边看结果。
+    - app_rect：工具窗口，沿用旧版 fit_window(1400,880, anchor=left) 的大窗口。
+    - browser_rect：抓包浏览器，从工具内容区左上角往右下错开，
+      让工具的网址搜索栏（顶部）和左侧导航条（左侧）露在外面仍可见。
 
-    屏幕太矮（<700）时上下分屏没意义，退回左右错开布局。
+    nav_w 覆盖左侧导航条(72px)+边框余量；top_h 覆盖标题栏+搜索栏+书签条。
     """
     x0, y0, aw, ah = work_area()
-    if ah < 700:
-        app = fit_window(1180, ah - 2 * margin, margin, anchor="left")
-        br = fit_window(1000, ah - 2 * margin - 40, margin, anchor="right")
-        return app, br
-    w = aw - 2 * margin
-    inner_h = ah - 2 * margin - gap
-    app_h = int(inner_h * top_ratio)
-    br_h = inner_h - app_h
-    x = x0 + margin
-    app_rect = (x, y0 + margin, w, app_h)
-    br_rect = (x, y0 + margin + app_h + gap, w, br_h)
-    return app_rect, br_rect
+    ax, ay, ww, wh = fit_window(1400, 880, margin=margin, anchor="left")
+    bx = ax + nav_w + gap
+    by = ay + top_h + gap
+    bw = max(760, x0 + aw - margin - bx)
+    bh = max(400, y0 + ah - margin - by)
+    return (ax, ay, ww, wh), (bx, by, bw, bh)
 
 
 def chrome_window_args(kind="browser"):
     """给 Playwright/Chrome 用的 --window-position / --window-size 参数。
 
-    kind='browser'：放在屏幕下半部分（与工具窗口上下分屏）。
-    kind='app'：保留旧的靠左整屏布局，供其它调用兼容。
+    kind='browser'：叠在工具窗口右下方，露出工具的搜索栏和左侧导航。
+    kind='app'：返回工具窗口自身的几何（兼容旧调用）。
     """
-    app, br = split_layout()
-    if kind == "app":
-        x, y, w, h = app
-    else:
-        x, y, w, h = br
+    app, br = overlay_layout()
+    x, y, w, h = (app if kind == "app" else br)
     return [f"--window-position={x},{y}", f"--window-size={w},{h}"]
 
 
 if __name__ == "__main__":
     print("work_area =", work_area())
-    app, br = split_layout()
-    print("split app    =", app)
-    print("split browser=", br)
+    app, br = overlay_layout()
+    print("tool window  =", app)
+    print("chrome window=", br)
     print("chrome args  =", chrome_window_args())
