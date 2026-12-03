@@ -6,7 +6,9 @@
 """
 import base64
 import json
+import os
 import queue
+import sys
 import threading
 import time
 from datetime import datetime
@@ -24,6 +26,20 @@ TEXT_HINTS = ("json", "javascript", "xml", "html", "text", "form-urlencoded", "g
 def is_text_mime(mime):
     m = (mime or "").lower()
     return any(h in m for h in TEXT_HINTS)
+
+
+def chrome_profile_dir():
+    """抓包浏览器的持久化用户资料目录（登录态保存于此，与调试启动 bat 共用）。"""
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        path = os.path.join(base, "PacketCapChrome")
+    else:
+        path = os.path.join(os.path.expanduser("~"), ".packetcap_chrome")
+    try:
+        os.makedirs(path, exist_ok=True)
+    except Exception:
+        pass
+    return path
 
 
 def parse_cookie_header(value):
@@ -161,18 +177,24 @@ class Sniffer:
                 self._owns_browser = True
                 # 关键：把窗口位置/尺寸限制在当前屏幕工作区内，避免窗口跑到屏幕外看不见
                 win_args = screenutil.chrome_window_args("browser") if not headless else []
-                self._browser = self._pw.chromium.launch(
-                    channel="chrome", headless=headless,
-                    args=["--disable-blink-features=AutomationControlled", "--no-first-run"] + win_args)
-                self._context = self._browser.new_context(ignore_https_errors=True)
-                page = self._context.new_page()
+                # 用持久化用户资料：登录态/Cookie 保存到本地，下次启动不用重新登录
+                profile = chrome_profile_dir()
+                self._context = self._pw.chromium.launch_persistent_context(
+                    user_data_dir=profile, channel="chrome", headless=headless,
+                    ignore_https_errors=True,
+                    args=["--disable-blink-features=AutomationControlled", "--no-first-run",
+                          "--no-default-browser-check"] + win_args)
+                self._browser = None  # 持久化上下文自己管理浏览器生命周期
+                pages = [p for p in self._context.pages if not p.is_closed()]
+                page = pages[0] if pages else self._context.new_page()
                 self._page = page
                 self._attach(page)
-                self._log("抓包已启动")
-                try:
-                    page.goto("about:blank")
-                except Exception:
-                    pass
+                self._log("抓包已启动（登录态会自动保存到本地）")
+                if not pages:
+                    try:
+                        page.goto("about:blank")
+                    except Exception:
+                        pass
             # 新标签页也自动监听
             self._context.on("page", self._on_new_page)
             self._running = True
@@ -217,8 +239,12 @@ class Sniffer:
                     pass
             try:
                 # 附加模式下只断开连接，不关闭用户自己的 Chrome
-                if self._owns_browser and self._browser:
-                    self._browser.close()
+                if self._owns_browser:
+                    if self._browser:
+                        self._browser.close()
+                    elif self._context:
+                        # 持久化上下文：关闭即可，登录态已写入用户资料目录
+                        self._context.close()
             except Exception:
                 pass
             try:

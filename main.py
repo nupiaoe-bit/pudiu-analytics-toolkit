@@ -165,6 +165,22 @@ class Api:
     def stop_browser(self):
         return self.sniffer.stop()
 
+    def get_profile_dir(self):
+        """抓包浏览器的持久化用户资料目录（登录态保存在这里）"""
+        from sniffer import chrome_profile_dir
+        return chrome_profile_dir()
+
+    def open_profile_dir(self):
+        """打开用户资料目录，方便用户查看/清理登录态"""
+        from sniffer import chrome_profile_dir
+        d = chrome_profile_dir()
+        try:
+            if sys.platform == "win32":
+                os.startfile(d)
+            return f"已打开登录资料目录：{d}"
+        except Exception as e:
+            return f"打开失败：{e}（目录：{d}）"
+
     def goto(self, url):
         return self.sniffer.goto(url)
 

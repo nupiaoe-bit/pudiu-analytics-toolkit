@@ -153,6 +153,11 @@ textarea.editbox{flex:1;width:100%;min-height:120px;resize:vertical;font-family:
 .ccard .n{font-weight:700;color:var(--primary);font-family:Consolas,monospace}
 .ccard .v{font-family:Consolas,monospace;font-size:11px;word-break:break-all;margin:3px 0}
 .ccard .m{font-size:10px;color:var(--muted)}
+.cookieline{background:var(--code);border:1px solid var(--primary);border-radius:7px;padding:9px 10px;margin-bottom:12px}
+.cookieline .cl-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.cookieline .cl-h b{font-size:12px;color:var(--primary)}
+.cookieline textarea{width:100%;min-height:52px;resize:vertical;font-family:Consolas,monospace;font-size:11px;line-height:1.6;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:7px 9px;user-select:text}
+.cookieline .cl-tip{font-size:10px;color:var(--muted);margin-top:5px}
 pre{font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.6;white-space:pre-wrap;word-break:break-all;background:var(--code);border:1px solid var(--border);border-radius:6px;padding:11px;color:var(--text)}
 .jkey{color:var(--jkey)}.jstr{color:var(--jstr)}.jnum{color:var(--jnum)}
 .errbox{border:1px solid rgba(220,38,38,.35);background:rgba(220,38,38,.07);color:var(--err);border-radius:6px;padding:9px 11px;font-size:11px;margin-bottom:9px;line-height:1.7}
@@ -513,6 +518,16 @@ pre{font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.
           <div class="setrow"><span class="sl">抓包列表每页</span><select id="setCapSize"><option>50</option><option selected>100</option><option>200</option><option>500</option></select><span class="sd">结果列表每页在「结果」页顶部单独设置</span></div>
         </div>
         <div class="box">
+          <h3>登录与网站访问（需登录的网站）</h3>
+          <div class="setrow"><span class="sl">登录态保存位置</span><button class="btn" id="setOpenProfile">打开登录资料目录</button><span class="sd" id="setProfilePath"></span></div>
+          <div class="hint" style="line-height:2;margin-top:6px">
+            工具「开始抓包」弹出的 Chrome 使用<b>持久化用户资料</b>：在里面登录一次网站，登录态（Cookie）会保存到上面的目录，<b>下次启动不用重新登录</b>。<br>
+            采集需登录的网站：启动抓包 → 在弹窗里访问目标网站并登录 → 正常浏览/翻页 → 数据自动进入「抓包」「结果」。<br>
+            若想用<b>自己日常已登录的 Chrome</b>：先双击包内 <code>以调试模式启动Chrome.bat</code>，回到软件点「附加已开浏览器」（端口 9222）；该脚本也用同一资料目录，登录态通用。<br>
+            更换账号或登录失效时：关掉抓包浏览器后点上面按钮打开资料目录删除内容即可重置（删除前请先停止抓包）。
+          </div>
+        </div>
+        <div class="box">
           <h3>文件与目录</h3>
           <div class="setrow"><span class="sl">规则配置</span><button class="btn" id="setOpenRules">打开规则文件夹</button><span class="sd" id="setRulesPath"></span></div>
           <div class="setrow"><span class="sl">导出/日志目录</span><button class="btn" id="setOpenDir">打开程序目录</button><span class="sd">导出的文件与 startup.log 都放在 exe 同目录</span></div>
@@ -751,6 +766,9 @@ $('btnClear').onclick=()=>call('clear_records').then(m=>{
 $('btnExport').onclick=()=>call('export_data',filtered.map(r=>r.id),$('fmt').value).then(toast);
 
 /* ============ 详情面板（抓包/生成/弹窗共用） ============ */
+function cookieOneLine(cookies){
+  return (cookies||[]).filter(c=>c&&c.name).map(c=>c.name+'='+(c.value||'')).join('; ');
+}
 function detailHTML(r,ns){
   const reqC=r.req_cookies||[], respC=r.resp_set_cookies||[];
   return `<div class="detail-head">
@@ -858,8 +876,18 @@ function drawTab(st){
     const reqC=r.req_cookies||[], respC=r.resp_set_cookies||[];
     if(!reqC.length&&!respC.length){ box.innerHTML='<div class="blank">该请求没有 Cookie</div>'; return; }
     let h='';
-    if(reqC.length){ h+='<div class="hint" style="margin-bottom:7px">请求携带的 Cookie（'+reqC.length+'）</div>';
-      for(const c of reqC) h+=`<div class="ccard"><div class="n">${esc(c.name)}</div><div class="v">${esc(c.value)}</div><div class="m">Domain ${esc(c.domain||'-')} · Path ${esc(c.path||'-')} ${c.httpOnly?'· HttpOnly':''}${c.secure?' · Secure':''}</div></div>`; }
+    if(reqC.length){
+      const line=cookieOneLine(reqC);
+      h+=`<div class="cookieline">
+        <div class="cl-h"><b>完整 Cookie（一行，可直接复制使用）</b>
+          <button class="btn mini ok" data-act="copycookie-line">复制这一行</button>
+          <span class="hint" style="font-size:10px">${reqC.length} 项 · 标准 name=value; ... 格式，可直接粘贴到请求头或脚本</span></div>
+        <textarea data-role="cookieline" readonly spellcheck="false">${esc(line)}</textarea>
+        <div class="cl-tip">复制后可直接作为 HTTP 请求头 Cookie 的值使用；下方仍可查看每一项的明细。</div>
+      </div>`;
+      h+='<div class="hint" style="margin-bottom:7px">请求携带的 Cookie 明细（'+reqC.length+'）</div>';
+      for(const c of reqC) h+=`<div class="ccard"><div class="n">${esc(c.name)}</div><div class="v">${esc(c.value)}</div><div class="m">Domain ${esc(c.domain||'-')} · Path ${esc(c.path||'-')} ${c.httpOnly?'· HttpOnly':''}${c.secure?' · Secure':''}</div></div>`;
+    }
     if(respC.length){ h+='<div class="hint" style="margin:12px 0 7px">响应设置的 Set-Cookie（'+respC.length+'）</div>';
       for(const c of respC) h+=`<div class="ccard"><div class="n">${esc(c.name)}</div><div class="v">${esc(c.value)}</div><div class="m">${esc(c.raw||'')}</div></div>`; }
     box.innerHTML=h;
@@ -875,7 +903,11 @@ function handleDetailAct(act,v,st){
     if(v==='url') return copyText(r.url);
     if(v==='resp') return copyText(r.resp_body);
     if(v==='req') return copyText(r.req_body);
-    if(v==='cookie') return copyText(JSON.stringify({请求Cookie:r.req_cookies||[],响应SetCookie:r.resp_set_cookies||[]},null,2));
+    if(v==='cookie') return copyText(cookieOneLine(r.req_cookies||[]));
+  }
+  if(act==='copycookie-line'){
+    const ta=st.root.querySelector('[data-role="cookieline"]');
+    return copyText(ta?ta.value:cookieOneLine(r.req_cookies||[]));
   }
   if(act==='curl') return call('get_curl',r.id).then(c=>{ if(c)copyText(c); });
   if(act==='edit'){
@@ -1634,6 +1666,8 @@ $('setCapSize').onchange=e=>{capSize=Number(e.target.value);$('capSize').value=e
 $('setBody').onchange=e=>call('set_capture_body',e.target.checked).then(toast);
 $('setOpenRules').onclick=()=>call('open_rules_dir').then(toast);
 $('setOpenDir').onclick=()=>call('open_data_dir').then(toast);
+$('setOpenProfile').onclick=()=>call('open_profile_dir').then(toast);
+call('get_profile_dir').then(p=>{ if(p) $('setProfilePath').textContent=p; });
 
 /* ============ 初始化 ============ */
 loadPrefs();
