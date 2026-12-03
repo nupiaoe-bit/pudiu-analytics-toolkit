@@ -165,6 +165,25 @@ class Api:
     def stop_browser(self):
         return self.sniffer.stop()
 
+    def arrange_windows(self):
+        """一键排列：工具窗口在上半屏、抓包 Chrome 窗口在下半屏，两个都完整可见。"""
+        app, br = screenutil.split_layout()
+        results = []
+        # 工具窗口（pywebview）：从 js_api 线程调用 move/resize，pywebview 内部会同步到 GUI 线程
+        try:
+            if self._window:
+                self._window.resize(app[2], app[3])
+                self._window.move(app[0], app[1])
+                results.append("工具窗口已归位")
+        except Exception as e:
+            results.append(f"工具窗口：{e}")
+        # 抓包浏览器窗口：CDP 命令必须在浏览器线程执行，走 sniffer 命令队列
+        try:
+            results.append(self.sniffer.arrange(*br))
+        except Exception as e:
+            results.append(f"浏览器窗口：{e}")
+        return "；".join(results)
+
     def get_profile_dir(self):
         """抓包浏览器的持久化用户资料目录（登录态保存在这里）"""
         from sniffer import chrome_profile_dir
@@ -488,13 +507,16 @@ def main():
         api = Api()
         ui = resource_path("ui.html")
         boot_log("ui路径: " + ui + " 存在=" + str(os.path.exists(ui)))
-        # 关键：按屏幕工作区计算窗口尺寸和位置，保证整个窗口都在屏幕内
-        wx, wy, ww, wh = screenutil.fit_window(1400, 880, margin=20, anchor="left")
-        boot_log(f"窗口几何: x={wx} y={wy} w={ww} h={wh} 工作区={screenutil.work_area()}")
+        # 关键：工具窗口占屏幕上半部分，给下方的抓包 Chrome 窗口留出空间，
+        # 两个窗口同时可见（露出搜索栏/左侧导航 + 浏览器地址栏/网页）。
+        app_rect, br_rect = screenutil.split_layout()
+        wx, wy, ww, wh = app_rect
+        boot_log(f"工具窗口几何(上半屏): x={wx} y={wy} w={ww} h={wh} "
+                 f"浏览器区(下半屏): {br_rect} 工作区={screenutil.work_area()}")
         window = webview.create_window(
             f"{APP_NAME} v{VERSION}", ui,
             width=ww, height=wh, x=wx, y=wy,
-            min_size=(900, 560),
+            min_size=(760, 360),
             js_api=api, background_color="#f4f6f9")
         api.set_window(window)
         boot_log("窗口已创建，启动 webview")

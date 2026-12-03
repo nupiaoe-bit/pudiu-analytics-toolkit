@@ -65,27 +65,47 @@ def fit_window(width, height, margin=24, anchor="center"):
     return x, y, w, h
 
 
+def split_layout(margin=12, gap=8, top_ratio=0.54):
+    """上下分屏：工具窗口在上、抓包浏览器在下。
+
+    返回 (app_rect, browser_rect)，每个是 (x, y, w, h)。
+    工具窗口露出搜索栏/左侧导航/结果，浏览器窗口露出地址栏与网页内容，
+    两个窗口同时可见，方便一边操作网址一边看结果。
+
+    屏幕太矮（<700）时上下分屏没意义，退回左右错开布局。
+    """
+    x0, y0, aw, ah = work_area()
+    if ah < 700:
+        app = fit_window(1180, ah - 2 * margin, margin, anchor="left")
+        br = fit_window(1000, ah - 2 * margin - 40, margin, anchor="right")
+        return app, br
+    w = aw - 2 * margin
+    inner_h = ah - 2 * margin - gap
+    app_h = int(inner_h * top_ratio)
+    br_h = inner_h - app_h
+    x = x0 + margin
+    app_rect = (x, y0 + margin, w, app_h)
+    br_rect = (x, y0 + margin + app_h + gap, w, br_h)
+    return app_rect, br_rect
+
+
 def chrome_window_args(kind="browser"):
     """给 Playwright/Chrome 用的 --window-position / --window-size 参数。
 
-    kind='browser' 靠右，kind='app' 靠左，避免两个窗口完全重叠。
+    kind='browser'：放在屏幕下半部分（与工具窗口上下分屏）。
+    kind='app'：保留旧的靠左整屏布局，供其它调用兼容。
     """
-    x0, y0, aw, ah = work_area()
+    app, br = split_layout()
     if kind == "app":
-        x, y, w, h = fit_window(1200, 820, 20, anchor="left")
+        x, y, w, h = app
     else:
-        w = max(800, min(1180, aw - 40))
-        h = max(560, min(820, ah - 40))
-        x = x0 + (aw - w) // 2
-        y = y0 + (ah - h) // 2
-        # 与工具窗口错开一点，两个都能看到
-        if aw >= 1500:
-            x = x0 + aw - w - 20
+        x, y, w, h = br
     return [f"--window-position={x},{y}", f"--window-size={w},{h}"]
 
 
 if __name__ == "__main__":
     print("work_area =", work_area())
-    print("fit app   =", fit_window(1400, 880, anchor="left"))
-    print("fit chrome=", fit_window(1400, 880, anchor="right"))
-    print("chrome args=", chrome_window_args())
+    app, br = split_layout()
+    print("split app    =", app)
+    print("split browser=", br)
+    print("chrome args  =", chrome_window_args())

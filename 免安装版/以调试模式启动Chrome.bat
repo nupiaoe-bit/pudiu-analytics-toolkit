@@ -17,17 +17,15 @@ if not exist "%CHROME%" (
 
 if not exist "%PROFILE%" mkdir "%PROFILE%" >nul 2>&1
 
-rem 按当前屏幕工作区计算窗口位置尺寸，保证窗口完整显示在屏幕内
+rem 按当前屏幕工作区计算：Chrome 放下半屏，与上方工具窗口组成上下分屏
 set "WPOS="
-for /f "usebackq tokens=1,2,3,4" %%A in (`powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; $w=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; Write-Output ('{0} {1} {2} {3}' -f $w.X,$w.Y,$w.Width,$w.Height)"`) do (
-  set /a "BW=%%C-80"
-  if !BW! GTR 1180 set /a "BW=1180"
-  if !BW! LSS 800 set /a "BW=800"
-  set /a "BH=%%D-80"
-  if !BH! GTR 760 set /a "BH=760"
-  if !BH! LSS 560 set /a "BH=560"
-  set /a "BX=%%A+40"
-  set /a "BY=%%B+40"
+for /f "usebackq tokens=1,2,3,4" %%A in (`powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; $w=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $m=12; $g=8; if($w.Height -lt 700){ $bx=$w.X+12; $by=$w.Y+12; $bw=$w.Width-24; $bh=$w.Height-24 } else { $iw=$w.Width-2*$m; $ih=$w.Height-2*$m-$g; $ah=[int]($ih*0.54); $bx=$w.X+$m; $by=$w.Y+$m+$ah+$g; $bw=$iw; $bh=$ih-$ah }; Write-Output ('{0} {1} {2} {3}' -f $bx,$by,$bw,$bh)"`) do (
+  set /a "BW=%%C"
+  if !BW! LSS 760 set /a "BW=760"
+  set /a "BH=%%D"
+  if !BH! LSS 320 set /a "BH=320"
+  set /a "BX=%%A"
+  set /a "BY=%%B"
   set "WPOS=--window-position=!BX!,!BY! --window-size=!BW!,!BH!"
 )
 

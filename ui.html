@@ -285,6 +285,7 @@ pre{font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.
       <div class="sep"></div>
       <button class="btn primary" id="btnToggle">▶ 开始抓包</button>
       <button class="btn warn" id="btnAttach" title="先运行 免安装版/以调试模式启动Chrome.bat">附加已开浏览器</button>
+      <button class="btn" id="btnArrange" title="工具窗口在上、抓包浏览器在下，一键归位">⊞ 排列窗口</button>
       <input id="attachPort" class="port" value="9222" title="Chrome 调试端口">
       <input id="url" class="urlbar" placeholder="输入网址回车，在抓包浏览器里打开；也可直接在浏览器窗口里正常访问">
       <button class="btn" id="btnGo" disabled>打开</button>
@@ -302,8 +303,8 @@ pre{font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.
             <div class="box">
               <h3>快速上手</h3>
               <div class="steps">
-                <div><b>1</b>点顶部「开始抓包」，会在屏幕内弹出一个 Chrome 窗口。</div>
-                <div><b>2</b>在这个窗口里正常访问网站、登录、翻页，请求实时出现在「抓包」页。</div>
+                <div><b>1</b>点顶部「开始抓包」，工具会自动占屏幕上半部分，弹出的 Chrome 放在下半部分——两个窗口同时可见，地址栏和左侧导航都露出来。窗口被拖动后点「⊞ 排列窗口」即可归位。</div>
+                <div><b>2</b>在下方 Chrome 里正常访问网站、登录、翻页，请求实时出现在上方「抓包」页。</div>
                 <div><b>3</b>点任意请求的地址即可查看响应正文；点「全屏查看」更清楚。</div>
                 <div><b>4</b>在「规则」里设置接口关键字 + 字段名 + 前后缀，翻页时结果自动累积到「结果」页。</div>
                 <div><b>5</b>结果支持勾选、复制、导出 TXT / Excel / CSV / JSON。</div>
@@ -1291,17 +1292,19 @@ function setCapture(on,msg){
   $('stState').textContent=on?'抓包中':'已停止';
   if(msg) toast(msg);
 }
+function arrangeOnce(){ call('arrange_windows').then(m=>{ if(m) toast(m); }); }
+$('btnArrange').onclick=()=>arrangeOnce();
 $('btnToggle').onclick=()=>{
   if(captureOn) call('stop_browser').then(m=>{clearInterval(pollTimer);pollTimer=null;setCapture(false,m);});
   else call('start_browser',0).then(m=>{
-    if(String(m).includes('已启动')){ setCapture(true,m); startPoll(); }
+    if(String(m).includes('已启动')){ setCapture(true,m); startPoll(); setTimeout(arrangeOnce,600); }
     else toast(m);
   });
 };
 $('btnAttach').onclick=()=>{
   const p=parseInt($('attachPort').value||'9222',10);
   call('start_browser',p).then(m=>{
-    if(String(m).includes('已附加')){ setCapture(true,m); startPoll(); }
+    if(String(m).includes('已附加')){ setCapture(true,m); startPoll(); setTimeout(()=>{toast('已附加；如窗口重叠可点「排列窗口」归位');},400); }
     else toast(m+'。请先运行「以调试模式启动Chrome.bat」');
   });
 };

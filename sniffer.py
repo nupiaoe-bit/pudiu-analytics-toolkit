@@ -215,6 +215,28 @@ class Sniffer:
                         self._result_q.put(f"已打开：{url}")
                     except Exception as e:
                         self._result_q.put(f"打开失败：{e}")
+                elif cmd == "arrange":
+                    # 把抓包浏览器窗口摆到指定位置尺寸（工具窗口由 pywebview 侧移动）
+                    try:
+                        x, y, w, h = payload
+                        cdp = self._context.new_cdp_session(page)
+                        info = cdp.send("Browser.getWindowForTarget")
+                        wid = info.get("windowId")
+                        if wid is not None:
+                            cdp.send("Browser.setWindowBounds", {
+                                "windowId": wid,
+                                "bounds": {"windowState": "normal", "left": x, "top": y,
+                                           "width": w, "height": h},
+                            })
+                            self._result_q.put(f"抓包窗口已摆到下方 {w}x{h}")
+                        else:
+                            self._result_q.put("未能定位抓包浏览器窗口")
+                        try:
+                            cdp.detach()
+                        except Exception:
+                            pass
+                    except Exception as e:
+                        self._result_q.put(f"排列失败：{e}")
                 elif cmd == "stop":
                     break
                 # 当前页可能被用户关掉，换一个可用的页维持事件循环
@@ -611,6 +633,16 @@ class Sniffer:
             return self._result_q.get(timeout=40)
         except queue.Empty:
             return "打开超时"
+
+    def arrange(self, x, y, w, h):
+        """把抓包浏览器窗口摆到指定位置尺寸（上下分屏用）。"""
+        if not self._running:
+            return "抓包未运行，无需排列"
+        self._cmd_q.put(("arrange", (int(x), int(y), int(w), int(h))))
+        try:
+            return self._result_q.get(timeout=10)
+        except queue.Empty:
+            return "排列窗口超时"
 
     def clear(self):
         with self._lock:
